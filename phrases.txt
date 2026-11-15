@@ -1,0 +1,9 @@
+#These are the text codes necessary to run rlbot-goalie
+cd documents -> cd rlbot-goalie
+    = cmd cd
+.\venv\Scripts\activate
+    = virtual environment to run script
+python run.py
+    = running game (terminal 1)
+python src/bot.py 
+    = running bot (terminal 2)

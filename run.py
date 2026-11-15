@@ -4,7 +4,7 @@ from time import sleep
 from rlbot import flat
 from rlbot.managers import MatchManager
 
-MATCH_CONFIG_FILE = "rlbot.toml"
+MATCH_CONFIG_FILE = "dev.toml"
 
 if __name__ == "__main__":
     root_dir = Path(__file__).parent
