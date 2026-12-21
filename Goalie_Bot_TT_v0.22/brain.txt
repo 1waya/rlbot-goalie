@@ -1,0 +1,4 @@
+brain: 4,694,433,898 steps
+from: C:\Users\joshu\Documents\rlgym-goalie-training\sparring\v2\checkpoints\s2br\s2br-rlgym-ppo-run-1797787253670950200\4694433898
+why: autopilot v2b best: round 5, AVERAGE 94%, Necto (v0.22 plays) 62%, live attacker 90%, harder 88%
+put in: 2026-12-21 10:30
