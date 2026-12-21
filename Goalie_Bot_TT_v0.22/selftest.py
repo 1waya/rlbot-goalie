@@ -80,5 +80,27 @@ except Exception:
     print("\n[selftest] FAILED while playing pretend packets (above). Send this whole window to Claude.")
     sys.exit(1)
 
+# 2026-12-21: the jump bookkeeping. A jump pressed on the ground must count as the FIRST jump even when the game lifts
+# the wheels by the next tick (the bug that kept Tim to 118 uu hops in Josh's games), and the handbrake flag must ramp.
+try:
+    from types import SimpleNamespace as C
+    jt = tt_obs.JumpTracker()
+    idle = C(jump=False, handbrake=False, pitch=0, yaw=0, roll=0)
+    hop = C(jump=True, handbrake=True, pitch=1, yaw=0, roll=0)
+    jt.update(0.0, True, False, False, False, idle)
+    for k in range(1, 9):                          # one 8-tick jump decision; wheels up from the first tick
+        jt.update(k / 120, False, True, False, False, hop)
+    assert not jt.has_flipped and not jt.has_double_jumped and jt.is_jumping(8 / 120), "ground jump counted as a flip"
+    assert abs(jt.handbrake - 7 * 5 / 120) < 1e-6, f"handbrake amount {jt.handbrake:.3f}"
+    for k in range(9, 17):                         # let go in the air, then press again: now that IS the dodge
+        jt.update(k / 120, False, True, False, False, idle)
+    jt.update(17 / 120, False, True, False, False, C(jump=True, handbrake=True, pitch=-1, yaw=0, roll=0))
+    assert jt.has_flipped, "a second press in the air should be a dodge"
+    print("[selftest] jump bookkeeping: a ground jump stays a ground jump, the air press is the dodge, handbrake ramps")
+except Exception:
+    traceback.print_exc()
+    print("\n[selftest] FAILED in the jump bookkeeping check (above). Send this whole window to Claude.")
+    sys.exit(1)
+
 print("\nSELFTEST OK: v0.22 loads and plays with RLBotGUI's Python. If the launcher still fails, the trouble is in the "
       "launcher / game start: send Claude the launcher's console text.")

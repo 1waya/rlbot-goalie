@@ -18,6 +18,28 @@ set aside, the best is still the older one and it says "already in place". Any P
 the training venv's is fine). Do it with no match running: a bot keeps the brain it started with.
 To try any other brain: `python update_brain.py --checkpoint <checkpoint folder>`.
 
+## Fixed 2026-12-21: he couldn't jump properly in real games
+Josh's first two games (unlimited boost, then normal): fast, great positioning and clear speed, **but no jumping**:
+"any ball above his head, he drove away and didn't jump for it", "backflipped / stationary whenever out of boost",
+and every kickoff shot, flick and air shot went in (6 and 12 goals against).
+
+**What the logs showed:** he did press jump (30 and 46 ground jumps), but never higher than **118 uu** (a full jump
+reaches ~250, with a second jump 400+), and he let go after one decision every single time (0–2%). Most of his jumps
+were move 78 (jump + nose up, no throttle): cut short, the car tipped backwards and landed still. That's the "backflip".
+
+**The cause was in this bot, not in his brain.** RLBot doesn't report RocketSim's jump bookkeeping, so `tt_obs.py`
+rebuilds it. When he pressed jump on the ground, the real game had already lifted his wheels by the next tick, so the
+bot recorded it as a **second jump / flip**. His inputs then said "flip used", which means nothing left to do, so he let go.
+RocketSim keeps the wheels down for that first tick, so every earlier check (all in the sim) passed.
+- **Proof:** the same 46 real-game moments put into RocketSim. With RocketSim's own values he holds the jump, often
+  double jumps (300–660 uu) and stops many of the shots. The old bot code, with real-game timing: the flags were off in
+  39/46 moments and 23% of his moves changed. **Fixed: flags within 0.008 of RocketSim everywhere, 99.9% the same moves**,
+  with sim timing and with real-game timing.
+- Fixed too: the second flag is RocketSim's handbrake *amount* (rises 5/s, falls 2/s), not the 0/1 button.
+- `selftest.py` now checks both (the old code fails it).
+- **The same bug was in every earlier bot (V1–V5)**, so their real games under-showed his aerial and high saves too.
+- No retraining needed: training runs in RocketSim, where it never happened.
+
 ## Add him to RLBotGUI (once)
 1. Open RLBotGUI.
 2. **+ Add** → **Load folder** and choose `Documents\rlbot-goalie\Goalie_Bot_TT_v0.22`
@@ -79,7 +101,7 @@ After the matches, run `python summarize_logs.py` here and send Claude the outpu
 - `KICKOFF = "retreat"` drives back to goal on kickoffs and waits for the touch; `"policy"` lets the network play them.
 - `DETERMINISTIC = True` always picks his top move (like the exam); `False` samples like training (a bit wilder).
 
-## Checked before delivery (2026-12-21)
+## Checked before delivery (2026-12-21, first version)
 - `update_brain.py` on a copy of the PC's folders: finds the round-5 best in `state.json`, loads it (92 / 90), copies
   it byte for byte, writes `brain.txt`; run again it says "already in place".
 - `selftest.py` with the round-5 brain, both teams: 92 inputs, scripted kickoff through a 3 s countdown + 10 s with

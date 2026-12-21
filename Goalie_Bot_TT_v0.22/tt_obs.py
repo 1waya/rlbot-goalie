@@ -12,7 +12,16 @@ Orange: everything is turned 180 deg (x, y negated; pads reversed), the same as 
 always sees itself defending the blue goal (y = -5120), as in training.
 
 RLBot v4 doesn't report a few of RocketSim's jump/flip values, so they are tracked here from the bot's own inputs
-(the bot is the only one controlling its car): is_holding_jump, is_jumping, has_flipped, flip time, air time.
+(the bot is the only one controlling its car): is_holding_jump, is_jumping, has_flipped, flip time, air time, and the
+handbrake amount.
+
+Fixed 2026-12-21 (Josh's v0.22 games: "did NOT jump, any ball above his head"; "backflipped whenever out of boost"):
+  * a jump pressed ON THE GROUND was recorded as a second jump / flip when the game had already lifted the wheels by
+    the next tick (the real game does, RocketSim doesn't). From then on Tim's inputs said "flip used", so he let go of
+    jump after one decision: a 118 uu hop at most, and with nose-up held the car tipped backwards. It happened after
+    100% of his ground jumps in the two games. Now a press counts as a ground jump when the car was on the ground at
+    the tick the press began.
+  * the 2nd flag is RocketSim's handbrake AMOUNT (rises 5/s, falls 2/s), not the button (0/1). Now rebuilt the same way.
 """
 import math
 
@@ -27,6 +36,8 @@ INV = np.array([-1.0, -1.0, 1.0])
 DOUBLEJUMP_MAX_DELAY = 1.25
 FLIP_TORQUE_TIME = 0.65
 JUMP_MAX_TIME = 0.2
+HANDBRAKE_RISE = 5.0        # RocketSim POWERSLIDE_RISE_RATE (per second)
+HANDBRAKE_FALL = 2.0        # RocketSim POWERSLIDE_FALL_RATE
 
 # RocketSim / RLGym pad order (rlgym common_values.BOOST_LOCATIONS)
 BOOST_LOCATIONS = np.array([
@@ -68,9 +79,19 @@ class JumpTracker:
         self.has_double_jumped = False
         self.flip_start = None
         self.demo_start = None
+        self.prev_ground = True     # wheel contact at the previous update (the tick the current inputs began)
+        self.handbrake = 0.0        # RocketSim's handbrake amount (0..1)
+        self._hb_prev = False       # the handbrake input of the previous update (RocketSim applies it one tick late)
 
     def update(self, t, on_ground, jumped_flag, double_jumped_flag, demolished, controls):
         jump = bool(controls.jump)
+        rate = HANDBRAKE_RISE if self._hb_prev else -HANDBRAKE_FALL
+        self.handbrake = min(1.0, max(0.0, self.handbrake + rate / 120.0))
+        self._hb_prev = bool(controls.handbrake)
+        contact = on_ground
+        if jump and not self.prev_jump and self.prev_ground and not on_ground:
+            on_ground = True        # pressed on the ground: the real game lifted the wheels within the first tick
+        self.prev_ground = contact
         if demolished:
             self.demo_start = self.demo_start if self.demo_start is not None else t
         else:
@@ -214,7 +235,7 @@ def build_obs(packet, index, team, jt: JumpTracker, pads: np.ndarray, t, last_co
     has_flip = (not jt.has_double_jumped) and (not jt.has_flipped) and jt.air_time(t) < DOUBLEJUMP_MAX_DELAY
     holding = bool(last_controls.jump)
     flags = [holding,
-             float(last_controls.handbrake),
+             jt.handbrake,
              jt.has_jumped,
              jt.is_jumping(t),
              jt.has_flipped,
